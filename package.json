@@ -1,0 +1,14 @@
+{
+  "name": "dashboard-activite-physique",
+  "version": "1.0.0",
+  "description": "Tableau de bord de suivi d'activité physique",
+  "main": "index.html",
+  "type": "module",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "dependencies": {
+    "chart.js": "^4.4.0",
+    "@supabase/supabase-js": "^2.39.0"
+  }
+}
