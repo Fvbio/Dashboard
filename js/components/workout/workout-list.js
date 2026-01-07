@@ -117,7 +117,7 @@ class WorkoutList extends HTMLElement {
                 </select>
             </div>
             <div id="workouts-container">
-                ${workoutsHtml}
+                <!-- Les entraînements seront chargés ici -->
             </div>
         `;
 
