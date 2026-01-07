@@ -25,7 +25,7 @@ class LoginForm extends HTMLElement {
                 :host {
                     display: block;
                     max-width: 400px;
-                    margin: 2rem auto;
+                    width: 100%;
                 }
                 .card {
                     background: white;

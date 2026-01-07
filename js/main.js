@@ -2,8 +2,6 @@
  * Point d'entrée principal de l'application
  */
 
-console.log('main.js: Début du chargement...');
-
 // Importer les composants d'authentification
 import './components/auth/login-form.js';
 import './components/auth/signup-form.js';
@@ -22,11 +20,7 @@ import './components/dashboard/time-chart.js';
 import './components/goals/goal-form.js';
 import './components/goals/goals-list.js';
 
-console.log('main.js: Import des services...');
-
 import { getCurrentUser, logout } from './services/auth.js';
-
-console.log('main.js: Services importés');
 
 let currentView = 'login'; // 'login', 'signup', ou 'dashboard'
 
@@ -34,48 +28,6 @@ let currentView = 'login'; // 'login', 'signup', ou 'dashboard'
  * Initialise l'application
  */
 async function init() {
-    console.log('Application initialisée');
-    
-    // TEST: Essayer de charger Supabase
-    console.log('=== TEST CHARGEMENT SUPABASE ===');
-    console.log('Étape 1: Avant import de supabase.js');
-    
-    try {
-        console.log('Étape 2: Tentative d\'import de supabase.js...');
-        const { getSupabase } = await import('./utils/supabase.js');
-        console.log('Étape 3: Import de supabase.js réussi');
-        
-        console.log('Étape 4: Appel de getSupabase()...');
-        const startTime = Date.now();
-        const client = await getSupabase();
-        const loadTime = Date.now() - startTime;
-        console.log('Étape 5: getSupabase() terminé en', loadTime, 'ms');
-        
-        if (client) {
-            console.log('✅ Supabase chargé avec succès en', loadTime, 'ms');
-            console.log('Client Supabase:', client);
-            
-            // Tester une requête simple
-            try {
-                console.log('Étape 6: Test de connexion à la base...');
-                const { data, error } = await client.from('profiles').select('count').limit(1);
-                if (error) {
-                    console.warn('⚠️ Erreur requête test:', error.message);
-                } else {
-                    console.log('✅ Connexion à Supabase OK');
-                }
-            } catch (testError) {
-                console.warn('⚠️ Erreur lors du test de connexion:', testError);
-            }
-        } else {
-            console.error('❌ Supabase n\'a pas pu être chargé (client est null)');
-        }
-    } catch (error) {
-        console.error('❌ Erreur lors du chargement de Supabase:', error);
-        console.error('Stack:', error.stack);
-    }
-    console.log('=== FIN TEST SUPABASE ===');
-    
     // Vérifier si un utilisateur est connecté
     await checkAuthAndRedirect();
 }
@@ -85,14 +37,11 @@ async function checkAuthAndRedirect() {
         const currentUser = await getCurrentUser();
         
         if (currentUser) {
-            console.log('Utilisateur connecté:', currentUser.email);
             showDashboard();
         } else {
-            console.log('Aucun utilisateur connecté');
             showLogin();
         }
     } catch (error) {
-        console.error('Erreur lors de la vérification de l\'authentification:', error);
         // En cas d'erreur, afficher le formulaire de connexion
         showLogin();
     }
@@ -102,36 +51,22 @@ async function checkAuthAndRedirect() {
  * Affiche la page de connexion
  */
 function showLogin() {
-    console.log('showLogin: Affichage du formulaire de connexion');
     currentView = 'login';
     const app = document.getElementById('app');
-    
-    if (!app) {
-        console.error('showLogin: Élément #app non trouvé!');
-        return;
-    }
-    
     app.innerHTML = '<login-form></login-form>';
-    console.log('showLogin: login-form ajouté au DOM');
     
-    // Attendre un peu pour que le composant soit créé
-    setTimeout(() => {
-        // Écouter les événements du composant
-        const loginForm = app.querySelector('login-form');
-        if (loginForm) {
-            console.log('showLogin: login-form trouvé, ajout des listeners');
-            loginForm.addEventListener('login-success', () => {
-                // Recharger la page pour afficher le dashboard
-                window.location.reload();
-            });
-            
-            loginForm.addEventListener('switch-to-signup', () => {
-                showSignup();
-            });
-        } else {
-            console.error('showLogin: login-form non trouvé après ajout au DOM');
-        }
-    }, 100);
+    // Écouter les événements du composant
+    const loginForm = app.querySelector('login-form');
+    if (loginForm) {
+        loginForm.addEventListener('login-success', () => {
+            // Recharger la page pour afficher le dashboard
+            window.location.reload();
+        });
+        
+        loginForm.addEventListener('switch-to-signup', () => {
+            showSignup();
+        });
+    }
 }
 
 /**
@@ -146,12 +81,8 @@ function showSignup() {
     const signupForm = app.querySelector('signup-form');
     if (signupForm) {
         signupForm.addEventListener('signup-success', () => {
-            // Temporairement désactivé pour voir les logs
-            // Afficher les logs dans la console avant de recharger
-            console.log('✅ Inscription réussie, rechargement dans 3 secondes...');
-            setTimeout(() => {
-                window.location.reload();
-            }, 6000);
+            // Recharger la page pour afficher le dashboard
+            window.location.reload();
         });
         
         signupForm.addEventListener('switch-to-login', () => {
@@ -170,27 +101,43 @@ async function showDashboard() {
     
     app.innerHTML = `
         <div class="container">
-            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-                <h1>Tableau de bord</h1>
+            <header class="dashboard-header">
                 <div>
-                    <span style="margin-right: 1rem;">${currentUser?.email || ''}</span>
-                    <button id="logout-btn">Déconnexion</button>
+                    <h1>Tableau de bord</h1>
+                    <p class="user-email">${currentUser?.email || ''}</p>
                 </div>
+                <button id="logout-btn" class="logout-button">Déconnexion</button>
             </header>
             
-            <div id="dashboard-stats-container" style="margin-bottom: 2rem;"></div>
+            <section class="dashboard-section">
+                <h2>Statistiques</h2>
+                <div id="dashboard-stats-container"></div>
+            </section>
             
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
-                <div id="activity-chart-container"></div>
-                <div id="calories-chart-container"></div>
-                <div id="time-chart-container"></div>
-            </div>
+            <section class="dashboard-section">
+                <h2>Graphiques</h2>
+                <div class="charts-grid">
+                    <div id="activity-chart-container"></div>
+                    <div id="calories-chart-container"></div>
+                    <div id="time-chart-container"></div>
+                </div>
+            </section>
             
-            <div id="goals-form-container" style="margin-bottom: 2rem;"></div>
-            <div id="goals-list-container" style="margin-bottom: 2rem;"></div>
+            <section class="dashboard-section">
+                <h2>Objectifs</h2>
+                <div class="goals-layout">
+                    <div id="goals-form-container"></div>
+                    <div id="goals-list-container"></div>
+                </div>
+            </section>
             
-            <div id="workout-form-container" style="margin-bottom: 2rem;"></div>
-            <div id="workout-list-container"></div>
+            <section class="dashboard-section">
+                <h2>Entraînements</h2>
+                <div class="workouts-layout">
+                    <div id="workout-form-container"></div>
+                    <div id="workout-list-container"></div>
+                </div>
+            </section>
         </div>
     `;
     
@@ -336,16 +283,9 @@ async function refreshGoals() {
 }
 
 // Initialiser l'application quand le DOM est prêt
-console.log('main.js: État du DOM:', document.readyState);
-
 if (document.readyState === 'loading') {
-    console.log('main.js: Attente du DOMContentLoaded...');
-    document.addEventListener('DOMContentLoaded', () => {
-        console.log('main.js: DOMContentLoaded déclenché');
-        init();
-    });
+    document.addEventListener('DOMContentLoaded', init);
 } else {
-    console.log('main.js: DOM déjà prêt, initialisation immédiate');
     init();
 }
 

@@ -25,7 +25,7 @@ class SignupForm extends HTMLElement {
                 :host {
                     display: block;
                     max-width: 400px;
-                    margin: 2rem auto;
+                    width: 100%;
                 }
                 .card {
                     background: white;
@@ -109,15 +109,15 @@ class SignupForm extends HTMLElement {
                         <input type="password" id="password" required>
                     </div>
                     <div class="form-group">
-                        <label>Poids (kg) - Optionnel</label>
+                        <label>Poids (kg)  </label>
                         <input type="number" id="weight" min="0">
                     </div>
                     <div class="form-group">
-                        <label>Taille (cm) - Optionnel</label>
+                        <label>Taille (cm)  </label>
                         <input type="number" id="height" min="0">
                     </div>
                     <div class="form-group">
-                        <label>Âge - Optionnel</label>
+                        <label>Âge  </label>
                         <input type="number" id="age" min="0">
                     </div>
                     <button type="submit">S'inscrire</button>

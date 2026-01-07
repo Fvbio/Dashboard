@@ -11,7 +11,8 @@ class WorkoutList extends HTMLElement {
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
-        this.workouts = [];
+        this.allWorkouts = []; // Tous les entraînements (non filtrés)
+        this.workouts = []; // Entraînements filtrés à afficher
         this.filterCategory = null;
     }
 
@@ -22,25 +23,35 @@ class WorkoutList extends HTMLElement {
     async loadWorkouts() {
         const user = await getCurrentUser();
         if (!user) {
+            this.allWorkouts = [];
             this.workouts = [];
             this.render();
             return;
         }
 
-        this.workouts = await getWorkoutsByUser(user.id);
+        // Récupérer tous les entraînements
+        this.allWorkouts = await getWorkoutsByUser(user.id);
         
         // Trier par date (plus récent en premier)
-        this.workouts.sort((a, b) => {
+        this.allWorkouts.sort((a, b) => {
             const dateA = a.date ? new Date(a.date) : new Date(a.createdAt);
             const dateB = b.date ? new Date(b.date) : new Date(b.createdAt);
             return dateB - dateA;
         });
 
-        if (this.filterCategory) {
-            this.workouts = this.workouts.filter(w => w.category === this.filterCategory);
-        }
+        // Appliquer le filtre
+        this.applyFilter();
         
         this.render();
+    }
+
+    applyFilter() {
+        if (this.filterCategory) {
+            this.workouts = this.allWorkouts.filter(w => w.category === this.filterCategory);
+        } else {
+            // Si pas de filtre, afficher tous les entraînements
+            this.workouts = [...this.allWorkouts];
+        }
     }
 
     render() {
@@ -177,9 +188,16 @@ class WorkoutList extends HTMLElement {
     setupEventListeners() {
         const filterSelect = this.shadowRoot.getElementById('filter-category');
         if (filterSelect) {
+            // Restaurer la valeur du filtre si elle existe
+            if (this.filterCategory) {
+                filterSelect.value = this.filterCategory;
+            }
+            
             filterSelect.addEventListener('change', (e) => {
                 this.filterCategory = e.target.value || null;
-                this.loadWorkouts();
+                // Appliquer le filtre sans recharger depuis la base
+                this.applyFilter();
+                this.renderWorkoutItems();
                 this.dispatchEvent(new CustomEvent('filter-changed', { detail: { category: this.filterCategory } }));
             });
         }

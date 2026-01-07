@@ -1,21 +1,18 @@
 /**
- * Service de gestion des entraînements avec Supabase (fallback localStorage)
+ * Service de gestion des entraînements
  */
 
 import { getWorkouts, saveWorkouts } from './storage.js';
 import { getCurrentUser } from './auth.js';
 
-// Flag pour activer/désactiver Supabase (utile pour les tests)
 const USE_SUPABASE = true;
 
-// Fonction helper pour obtenir le client Supabase (chargement dynamique)
 async function getSupabaseClient() {
     if (!USE_SUPABASE) {
         return null;
     }
     
     try {
-        // Charger Supabase dynamiquement seulement si nécessaire
         const { getSupabase, supabase } = await import('../utils/supabase.js');
         if (supabase) {
             return supabase;
@@ -39,14 +36,11 @@ export async function addWorkout(workoutData) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
-                        // Il y a une session, on peut insérer dans Supabase
                         const { data, error } = await supabaseClient
                             .from('workouts')
                             .insert({
@@ -61,9 +55,7 @@ export async function addWorkout(workoutData) {
 
                         if (error) {
                             console.warn('Erreur Supabase addWorkout:', error);
-                            // Fallback sur localStorage
                         } else {
-                            // Convertir le format Supabase vers le format local
                             const workout = {
                                 id: data.id,
                                 userId: data.user_id,
@@ -81,8 +73,6 @@ export async function addWorkout(workoutData) {
                 }
             }
         }
-
-        // Fallback localStorage
         const workouts = getWorkouts();
         const newWorkout = {
             id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -109,12 +99,10 @@ export async function getWorkoutsByUser(userId) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
                         const { data, error } = await supabaseClient
                             .from('workouts')
@@ -125,9 +113,7 @@ export async function getWorkoutsByUser(userId) {
 
                         if (error) {
                             console.warn('Erreur Supabase getWorkoutsByUser:', error);
-                            // Fallback sur localStorage
                         } else {
-                            // Convertir le format Supabase vers le format local
                             return data.map(workout => ({
                                 id: workout.id,
                                 userId: workout.user_id,
@@ -148,8 +134,6 @@ export async function getWorkoutsByUser(userId) {
                 }
             }
         }
-
-        // Fallback localStorage
         const workouts = getWorkouts();
         return workouts
             .filter(workout => workout.userId === userId)
@@ -176,14 +160,11 @@ export async function updateWorkout(workoutId, workoutData) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
-                        // Vérifier que l'entraînement appartient à l'utilisateur
                         const { data: existingWorkout, error: checkError } = await supabaseClient
                             .from('workouts')
                             .select('*')
@@ -210,9 +191,7 @@ export async function updateWorkout(workoutId, workoutData) {
 
                         if (error) {
                             console.warn('Erreur Supabase updateWorkout:', error);
-                            // Fallback sur localStorage
                         } else {
-                            // Convertir le format Supabase vers le format local
                             const workout = {
                                 id: data.id,
                                 userId: data.user_id,
@@ -230,8 +209,6 @@ export async function updateWorkout(workoutId, workoutData) {
                 }
             }
         }
-
-        // Fallback localStorage
         const workouts = getWorkouts();
         const workoutIndex = workouts.findIndex(w => w.id === workoutId);
 
@@ -239,7 +216,6 @@ export async function updateWorkout(workoutId, workoutData) {
             return { success: false, message: 'Entraînement non trouvé' };
         }
 
-        // Vérifier que l'entraînement appartient à l'utilisateur
         if (workouts[workoutIndex].userId !== currentUser.id) {
             return { success: false, message: 'Vous n\'avez pas le droit de modifier cet entraînement' };
         }
@@ -272,12 +248,10 @@ export async function deleteWorkout(workoutId) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
                         const { error } = await supabaseClient
                             .from('workouts')
@@ -287,7 +261,6 @@ export async function deleteWorkout(workoutId) {
 
                         if (error) {
                             console.warn('Erreur Supabase deleteWorkout:', error);
-                            // Fallback sur localStorage
                         } else {
                             return { success: true };
                         }
@@ -297,8 +270,6 @@ export async function deleteWorkout(workoutId) {
                 }
             }
         }
-
-        // Fallback localStorage
         const workouts = getWorkouts();
         const workoutIndex = workouts.findIndex(w => w.id === workoutId);
 
@@ -306,7 +277,6 @@ export async function deleteWorkout(workoutId) {
             return { success: false, message: 'Entraînement non trouvé' };
         }
 
-        // Vérifier que l'entraînement appartient à l'utilisateur
         if (workouts[workoutIndex].userId !== currentUser.id) {
             return { success: false, message: 'Vous n\'avez pas le droit de supprimer cet entraînement' };
         }

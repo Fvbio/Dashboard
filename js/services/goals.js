@@ -1,5 +1,5 @@
 /**
- * Service de gestion des objectifs avec Supabase (fallback localStorage)
+ * Service de gestion des objectifs
  */
 
 import { getGoals, saveGoals } from './storage.js';
@@ -7,17 +7,14 @@ import { getCurrentUser } from './auth.js';
 import { getWorkoutsByUser } from './workouts.js';
 import { getTotalCalories } from './calculations.js';
 
-// Flag pour activer/désactiver Supabase (utile pour les tests)
 const USE_SUPABASE = true;
 
-// Fonction helper pour obtenir le client Supabase (chargement dynamique)
 async function getSupabaseClient() {
     if (!USE_SUPABASE) {
         return null;
     }
     
     try {
-        // Charger Supabase dynamiquement seulement si nécessaire
         const { getSupabase, supabase } = await import('../utils/supabase.js');
         if (supabase) {
             return supabase;
@@ -41,14 +38,11 @@ export async function addGoal(goalData) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
-                        // Il y a une session, on peut insérer dans Supabase
                         const { data, error } = await supabaseClient
                             .from('goals')
                             .insert({
@@ -63,9 +57,7 @@ export async function addGoal(goalData) {
 
                         if (error) {
                             console.warn('Erreur Supabase addGoal:', error);
-                            // Fallback sur localStorage
                         } else {
-                            // Convertir le format Supabase vers le format local
                             const goal = {
                                 id: data.id,
                                 userId: data.user_id,
@@ -83,8 +75,6 @@ export async function addGoal(goalData) {
                 }
             }
         }
-
-        // Fallback localStorage
         const goals = getGoals();
         const newGoal = {
             id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -111,12 +101,10 @@ export async function getGoalsByUser(userId) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
                         const { data, error } = await supabaseClient
                             .from('goals')
@@ -126,9 +114,7 @@ export async function getGoalsByUser(userId) {
 
                         if (error) {
                             console.warn('Erreur Supabase getGoalsByUser:', error);
-                            // Fallback sur localStorage
                         } else {
-                            // Convertir le format Supabase vers le format local
                             return data.map(goal => ({
                                 id: goal.id,
                                 userId: goal.user_id,
@@ -145,8 +131,6 @@ export async function getGoalsByUser(userId) {
                 }
             }
         }
-
-        // Fallback localStorage
         const goals = getGoals();
         return goals
             .filter(goal => goal.userId === userId)
@@ -169,14 +153,11 @@ export async function updateGoal(goalId, goalData) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
-                        // Vérifier que l'objectif appartient à l'utilisateur
                         const { data: existingGoal, error: checkError } = await supabaseClient
                             .from('goals')
                             .select('*')
@@ -203,9 +184,7 @@ export async function updateGoal(goalId, goalData) {
 
                         if (error) {
                             console.warn('Erreur Supabase updateGoal:', error);
-                            // Fallback sur localStorage
                         } else {
-                            // Convertir le format Supabase vers le format local
                             const goal = {
                                 id: data.id,
                                 userId: data.user_id,
@@ -223,8 +202,6 @@ export async function updateGoal(goalId, goalData) {
                 }
             }
         }
-
-        // Fallback localStorage
         const goals = getGoals();
         const goalIndex = goals.findIndex(g => g.id === goalId);
 
@@ -232,7 +209,6 @@ export async function updateGoal(goalId, goalData) {
             return { success: false, message: 'Objectif non trouvé' };
         }
 
-        // Vérifier que l'objectif appartient à l'utilisateur
         if (goals[goalIndex].userId !== currentUser.id) {
             return { success: false, message: 'Vous n\'avez pas le droit de modifier cet objectif' };
         }
@@ -265,12 +241,10 @@ export async function deleteGoal(goalId) {
             const supabaseClient = await getSupabaseClient();
             if (supabaseClient) {
                 try {
-                    // Vérifier qu'il y a une session Supabase active
                     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
                     
                     if (sessionError || !session) {
                         console.warn('Pas de session Supabase active, fallback sur localStorage');
-                        // Fallback sur localStorage
                     } else {
                         const { error } = await supabaseClient
                             .from('goals')
@@ -280,7 +254,6 @@ export async function deleteGoal(goalId) {
 
                         if (error) {
                             console.warn('Erreur Supabase deleteGoal:', error);
-                            // Fallback sur localStorage
                         } else {
                             return { success: true };
                         }
@@ -290,8 +263,6 @@ export async function deleteGoal(goalId) {
                 }
             }
         }
-
-        // Fallback localStorage
         const goals = getGoals();
         const goalIndex = goals.findIndex(g => g.id === goalId);
 
@@ -299,7 +270,6 @@ export async function deleteGoal(goalId) {
             return { success: false, message: 'Objectif non trouvé' };
         }
 
-        // Vérifier que l'objectif appartient à l'utilisateur
         if (goals[goalIndex].userId !== currentUser.id) {
             return { success: false, message: 'Vous n\'avez pas le droit de supprimer cet objectif' };
         }
@@ -313,9 +283,6 @@ export async function deleteGoal(goalId) {
     }
 }
 
-/**
- * Calcule la progression d'un objectif
- */
 export async function calculateGoalProgress(goal, user) {
     const workouts = await getWorkoutsByUser(user.id);
     
@@ -333,7 +300,6 @@ export async function calculateGoalProgress(goal, user) {
             remaining
         };
     } else if (goal.type === 'sessions_per_week') {
-        // Compter les séances de la semaine en cours
         const now = new Date();
         const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
         startOfWeek.setHours(0, 0, 0, 0);
@@ -360,9 +326,6 @@ export async function calculateGoalProgress(goal, user) {
     return null;
 }
 
-/**
- * Récupère les alertes pour les objectifs non respectés
- */
 export async function getGoalsAlerts(userId) {
     const user = await getCurrentUser();
     if (!user) return [];
@@ -373,7 +336,6 @@ export async function getGoalsAlerts(userId) {
     for (const goal of goals) {
         const progress = await calculateGoalProgress(goal, user);
         if (progress && !progress.isAchieved) {
-            // Vérifier si on est proche de la date limite
             if (goal.deadline) {
                 const deadline = new Date(goal.deadline);
                 const now = new Date();
@@ -393,7 +355,6 @@ export async function getGoalsAlerts(userId) {
                     });
                 }
             } else {
-                // Pas de deadline, alerte si progression faible
                 if (progress.progress < 50) {
                     alerts.push({
                         goal,
