@@ -204,6 +204,29 @@ export async function login(email, password) {
             return { success: false, message: 'Email ou mot de passe incorrect' };
         }
 
+        // Essayer de se connecter à Supabase aussi si l'utilisateur existe
+        if (USE_SUPABASE) {
+            const supabaseClient = await getSupabaseClient();
+            if (supabaseClient) {
+                try {
+                    const { data: signInData, error: signInError } = await supabaseClient.auth.signInWithPassword({
+                        email: email.toLowerCase(),
+                        password: password
+                    });
+
+                    if (signInError) {
+                        // Si l'utilisateur n'existe pas dans Supabase, ce n'est pas grave
+                        // Il peut être en localStorage uniquement
+                        console.warn('Connexion Supabase échouée (utilisateur peut être en localStorage uniquement):', signInError.message);
+                    } else {
+                        console.log('✅ Session Supabase établie');
+                    }
+                } catch (error) {
+                    console.warn('Erreur lors de la connexion Supabase:', error);
+                }
+            }
+        }
+
         const { password: _, ...userWithoutPassword } = user;
         setCurrentUser(userWithoutPassword);
 

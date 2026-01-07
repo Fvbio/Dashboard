@@ -1,11 +1,33 @@
 /**
- * Service de gestion des objectifs avec localStorage
+ * Service de gestion des objectifs avec Supabase (fallback localStorage)
  */
 
 import { getGoals, saveGoals } from './storage.js';
 import { getCurrentUser } from './auth.js';
 import { getWorkoutsByUser } from './workouts.js';
 import { getTotalCalories } from './calculations.js';
+
+// Flag pour activer/désactiver Supabase (utile pour les tests)
+const USE_SUPABASE = true;
+
+// Fonction helper pour obtenir le client Supabase (chargement dynamique)
+async function getSupabaseClient() {
+    if (!USE_SUPABASE) {
+        return null;
+    }
+    
+    try {
+        // Charger Supabase dynamiquement seulement si nécessaire
+        const { getSupabase, supabase } = await import('../utils/supabase.js');
+        if (supabase) {
+            return supabase;
+        }
+        return await getSupabase();
+    } catch (error) {
+        console.warn('Impossible de charger Supabase:', error);
+        return null;
+    }
+}
 
 export async function addGoal(goalData) {
     try {
@@ -15,6 +37,54 @@ export async function addGoal(goalData) {
             return { success: false, message: 'Utilisateur non connecté' };
         }
 
+        if (USE_SUPABASE) {
+            const supabaseClient = await getSupabaseClient();
+            if (supabaseClient) {
+                try {
+                    // Vérifier qu'il y a une session Supabase active
+                    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+                    
+                    if (sessionError || !session) {
+                        console.warn('Pas de session Supabase active, fallback sur localStorage');
+                        // Fallback sur localStorage
+                    } else {
+                        // Il y a une session, on peut insérer dans Supabase
+                        const { data, error } = await supabaseClient
+                            .from('goals')
+                            .insert({
+                                user_id: currentUser.id,
+                                type: goalData.type,
+                                target_value: goalData.targetValue,
+                                deadline: goalData.deadline || null,
+                                description: goalData.description || null
+                            })
+                            .select()
+                            .single();
+
+                        if (error) {
+                            console.warn('Erreur Supabase addGoal:', error);
+                            // Fallback sur localStorage
+                        } else {
+                            // Convertir le format Supabase vers le format local
+                            const goal = {
+                                id: data.id,
+                                userId: data.user_id,
+                                type: data.type,
+                                targetValue: data.target_value,
+                                deadline: data.deadline,
+                                description: data.description,
+                                createdAt: data.created_at
+                            };
+                            return { success: true, goal };
+                        }
+                    }
+                } catch (supabaseError) {
+                    console.warn('Erreur Supabase, fallback sur localStorage:', supabaseError);
+                }
+            }
+        }
+
+        // Fallback localStorage
         const goals = getGoals();
         const newGoal = {
             id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -37,6 +107,46 @@ export async function addGoal(goalData) {
 
 export async function getGoalsByUser(userId) {
     try {
+        if (USE_SUPABASE) {
+            const supabaseClient = await getSupabaseClient();
+            if (supabaseClient) {
+                try {
+                    // Vérifier qu'il y a une session Supabase active
+                    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+                    
+                    if (sessionError || !session) {
+                        console.warn('Pas de session Supabase active, fallback sur localStorage');
+                        // Fallback sur localStorage
+                    } else {
+                        const { data, error } = await supabaseClient
+                            .from('goals')
+                            .select('*')
+                            .eq('user_id', userId)
+                            .order('created_at', { ascending: false });
+
+                        if (error) {
+                            console.warn('Erreur Supabase getGoalsByUser:', error);
+                            // Fallback sur localStorage
+                        } else {
+                            // Convertir le format Supabase vers le format local
+                            return data.map(goal => ({
+                                id: goal.id,
+                                userId: goal.user_id,
+                                type: goal.type,
+                                targetValue: goal.target_value,
+                                deadline: goal.deadline,
+                                description: goal.description,
+                                createdAt: goal.created_at
+                            })).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                        }
+                    }
+                } catch (supabaseError) {
+                    console.warn('Erreur Supabase, fallback sur localStorage:', supabaseError);
+                }
+            }
+        }
+
+        // Fallback localStorage
         const goals = getGoals();
         return goals
             .filter(goal => goal.userId === userId)
@@ -55,6 +165,66 @@ export async function updateGoal(goalId, goalData) {
             return { success: false, message: 'Utilisateur non connecté' };
         }
 
+        if (USE_SUPABASE) {
+            const supabaseClient = await getSupabaseClient();
+            if (supabaseClient) {
+                try {
+                    // Vérifier qu'il y a une session Supabase active
+                    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+                    
+                    if (sessionError || !session) {
+                        console.warn('Pas de session Supabase active, fallback sur localStorage');
+                        // Fallback sur localStorage
+                    } else {
+                        // Vérifier que l'objectif appartient à l'utilisateur
+                        const { data: existingGoal, error: checkError } = await supabaseClient
+                            .from('goals')
+                            .select('*')
+                            .eq('id', goalId)
+                            .eq('user_id', currentUser.id)
+                            .single();
+
+                        if (checkError || !existingGoal) {
+                            return { success: false, message: 'Objectif non trouvé ou accès refusé' };
+                        }
+
+                        const { data, error } = await supabaseClient
+                            .from('goals')
+                            .update({
+                                type: goalData.type,
+                                target_value: goalData.targetValue,
+                                deadline: goalData.deadline || null,
+                                description: goalData.description || null
+                            })
+                            .eq('id', goalId)
+                            .eq('user_id', currentUser.id)
+                            .select()
+                            .single();
+
+                        if (error) {
+                            console.warn('Erreur Supabase updateGoal:', error);
+                            // Fallback sur localStorage
+                        } else {
+                            // Convertir le format Supabase vers le format local
+                            const goal = {
+                                id: data.id,
+                                userId: data.user_id,
+                                type: data.type,
+                                targetValue: data.target_value,
+                                deadline: data.deadline,
+                                description: data.description,
+                                createdAt: data.created_at
+                            };
+                            return { success: true, goal };
+                        }
+                    }
+                } catch (supabaseError) {
+                    console.warn('Erreur Supabase, fallback sur localStorage:', supabaseError);
+                }
+            }
+        }
+
+        // Fallback localStorage
         const goals = getGoals();
         const goalIndex = goals.findIndex(g => g.id === goalId);
 
@@ -91,6 +261,37 @@ export async function deleteGoal(goalId) {
             return { success: false, message: 'Utilisateur non connecté' };
         }
 
+        if (USE_SUPABASE) {
+            const supabaseClient = await getSupabaseClient();
+            if (supabaseClient) {
+                try {
+                    // Vérifier qu'il y a une session Supabase active
+                    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+                    
+                    if (sessionError || !session) {
+                        console.warn('Pas de session Supabase active, fallback sur localStorage');
+                        // Fallback sur localStorage
+                    } else {
+                        const { error } = await supabaseClient
+                            .from('goals')
+                            .delete()
+                            .eq('id', goalId)
+                            .eq('user_id', currentUser.id);
+
+                        if (error) {
+                            console.warn('Erreur Supabase deleteGoal:', error);
+                            // Fallback sur localStorage
+                        } else {
+                            return { success: true };
+                        }
+                    }
+                } catch (supabaseError) {
+                    console.warn('Erreur Supabase, fallback sur localStorage:', supabaseError);
+                }
+            }
+        }
+
+        // Fallback localStorage
         const goals = getGoals();
         const goalIndex = goals.findIndex(g => g.id === goalId);
 
