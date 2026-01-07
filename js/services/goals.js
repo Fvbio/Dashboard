@@ -286,8 +286,18 @@ export async function deleteGoal(goalId) {
 export async function calculateGoalProgress(goal, user) {
     const workouts = await getWorkoutsByUser(user.id);
     
+    // Exclude workouts occurring after the goal deadline (if any)
+    let validWorkouts = workouts;
+    if (goal.deadline) {
+        const deadlineDate = new Date(goal.deadline);
+        validWorkouts = workouts.filter(w => {
+            const workoutDate = w.date ? new Date(w.date) : new Date(w.createdAt);
+            return workoutDate <= deadlineDate;
+        });
+    }
+    
     if (goal.type === 'calories') {
-        const totalCalories = getTotalCalories(workouts, user);
+        const totalCalories = getTotalCalories(validWorkouts, user);
         const progress = (totalCalories / goal.targetValue) * 100;
         const isAchieved = totalCalories >= goal.targetValue;
         const remaining = Math.max(0, goal.targetValue - totalCalories);
@@ -304,7 +314,7 @@ export async function calculateGoalProgress(goal, user) {
         const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
         startOfWeek.setHours(0, 0, 0, 0);
         
-        const weekWorkouts = workouts.filter(w => {
+        const weekWorkouts = validWorkouts.filter(w => {
             const workoutDate = w.date ? new Date(w.date) : new Date(w.createdAt);
             return workoutDate >= startOfWeek;
         });
